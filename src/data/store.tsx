@@ -232,16 +232,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const tick = () => {
       if (document.visibilityState === 'visible' && navigator.onLine) void refresh()
     }
-    const interval = window.setInterval(tick, 15000)
+    const interval = window.setInterval(tick, 10000)
     const onOnline = () => void refresh()
     const onVisible = () => {
       if (document.visibilityState === 'visible') void refresh()
     }
+    const onFocus = () => void refresh()
     window.addEventListener('online', onOnline)
+    window.addEventListener('focus', onFocus)
     document.addEventListener('visibilitychange', onVisible)
     return () => {
       window.clearInterval(interval)
       window.removeEventListener('online', onOnline)
+      window.removeEventListener('focus', onFocus)
       document.removeEventListener('visibilitychange', onVisible)
     }
   }, [refresh])

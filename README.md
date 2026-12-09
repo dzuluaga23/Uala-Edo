@@ -21,7 +21,7 @@ dispositivos y se puede instalar como app (PWA).
 
 - **Frontend**: Vite + React + TypeScript + Tailwind. Build estático, publicado en GitHub Pages.
 - **Backend**: [Neon](https://neon.tech) (Postgres + Data API). Sin servidor propio.
-- **Sincronización**: cada dispositivo consulta los cambios nuevos cada 15 segundos (y al volver
+- **Sincronización**: cada dispositivo consulta los cambios nuevos cada 10 segundos (y al volver
   a la app), y las escrituras se envían al instante. Si falla la red, quedan en una cola local.
 - **Datos**: `settings`, `accounts` y `movements`. Los borrados son lógicos (no se pierde nada).
 
