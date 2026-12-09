@@ -1,0 +1,171 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  --color-ink: #070b12;
+  --color-surface: #0d1520;
+  --color-surface-2: #131e2c;
+  --color-line: #1f2b3b;
+  --color-text: #e9eef6;
+  --color-muted: #8ea0b8;
+  --color-mint: #34d399;
+  --color-mint-soft: #6ee7b7;
+  --color-cyan: #22d3ee;
+  --color-danger: #fb7185;
+  --color-amber: #fbbf24;
+
+  --radius-2xl: 1.1rem;
+  --radius-3xl: 1.5rem;
+}
+
+@layer base {
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html {
+    color-scheme: dark;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--color-ink);
+    background-image:
+      radial-gradient(900px 500px at 85% -10%, rgba(52, 211, 153, 0.1), transparent 60%),
+      radial-gradient(700px 400px at -10% 10%, rgba(34, 211, 238, 0.07), transparent 55%);
+    background-attachment: fixed;
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    overscroll-behavior-y: none;
+  }
+
+  button {
+    font: inherit;
+  }
+
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  input[type="date"]::-webkit-calendar-picker-indicator {
+    filter: invert(0.7);
+  }
+
+  ::selection {
+    background: rgba(52, 211, 153, 0.3);
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-line bg-surface/80 backdrop-blur-xl;
+  }
+
+  .card-soft {
+    @apply rounded-xl border border-white/5 bg-surface-2/60;
+  }
+
+  .label {
+    @apply text-[10.5px] font-semibold uppercase tracking-[0.15em] text-muted;
+  }
+
+  .num {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+
+  .field {
+    @apply w-full rounded-xl border border-line bg-ink/60 px-3.5 py-2.5 text-[15px] text-text outline-none transition;
+  }
+
+  .field:focus {
+    @apply border-mint/60 ring-4 ring-mint/10;
+  }
+
+  .field::placeholder {
+    @apply text-muted/60;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-2/70 px-2.5 py-1 text-[11px] font-semibold text-muted;
+  }
+
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+
+  .safe-bottom {
+    padding-bottom: max(env(safe-area-inset-bottom), 0px);
+  }
+
+  .safe-top {
+    padding-top: max(env(safe-area-inset-top), 0px);
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: fade-up 0.3s ease both;
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-sheet {
+  animation: sheet-in 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20%,
+  60% {
+    transform: translateX(-7px);
+  }
+  40%,
+  80% {
+    transform: translateX(7px);
+  }
+}
+
+.animate-shake {
+  animation: shake 0.4s ease both;
+}
