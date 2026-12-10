@@ -12,8 +12,14 @@ export const AUTH_URL =
 export const ACCESS_SALT = 'uala.access.v1'
 export const ACCESS_ITERATIONS = 200_000
 
-export const CACHE_KEY = 'uala.cache.v1'
-export const OUTBOX_KEY = 'uala.outbox.v1'
-export const PIN_KEY = 'uala.pin.v1'
-export const ACCESS_KEY = 'uala.access.v1'
-export const BIOMETRIC_KEY = 'uala.biometric.v1'
+/**
+ * Prefijo para separar los datos locales cuando hay más de una instancia publicada
+ * en el mismo dominio (el navegador comparte localStorage por dominio, no por ruta).
+ */
+const prefix = env.VITE_STORE_PREFIX ?? ''
+
+export const CACHE_KEY = `${prefix}uala.cache.v1`
+export const OUTBOX_KEY = `${prefix}uala.outbox.v1`
+export const PIN_KEY = `${prefix}uala.pin.v1`
+export const ACCESS_KEY = `${prefix}uala.access.v1`
+export const BIOMETRIC_KEY = `${prefix}uala.biometric.v1`
