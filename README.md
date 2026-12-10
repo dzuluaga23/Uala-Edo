@@ -1,4 +1,8 @@
-# Ualá · Mi plata
+# Ualá · Edo
+
+> Instancia independiente (otra cuenta de Ualá). Backend propio: proyecto Neon uala-edo,
+> configurado en .github/workflows/deploy.yml con VITE_API_URL y VITE_AUTH_URL.
+
 
 App web liviana para seguir el saldo de tu cuenta Ualá, los rendimientos diarios y el bonus
 mensual por gasto con tarjeta. Funciona en el celular y en la compu, se sincroniza sola entre

@@ -18,8 +18,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Ualá · Mi plata',
-        short_name: 'Mi plata',
+        name: 'Ualá · Edo',
+        short_name: 'Edo',
         description: 'Saldo, rendimientos y gasto con tarjeta en un solo lugar.',
         theme_color: '#070b12',
         background_color: '#070b12',

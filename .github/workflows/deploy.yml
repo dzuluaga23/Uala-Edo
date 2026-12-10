@@ -31,6 +31,8 @@ jobs:
         run: npm run build
         env:
           VITE_BASE: /${{ github.event.repository.name }}/
+          VITE_API_URL: https://ep-lively-star-b6sqp1zm.apirest.c-2.sa-east-1.aws.neon.tech/neondb/rest/v1
+          VITE_AUTH_URL: https://ep-lively-star-b6sqp1zm.neonauth.c-2.sa-east-1.aws.neon.tech/neondb/auth
 
       - uses: actions/configure-pages@v5
         with:
