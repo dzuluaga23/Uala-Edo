@@ -169,32 +169,40 @@ export function Home({
         </button>
       </section>
 
-      <section className="card space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span
-              className={cn(
-                'flex h-8 w-8 items-center justify-center rounded-lg',
-                view.cardQualified ? 'bg-mint/15 text-mint' : 'bg-amber/10 text-amber',
-              )}
-            >
-              <Sparkles size={16} />
-            </span>
-            <div>
-              <p className="text-[13.5px] font-semibold">
-                {view.cardQualified ? '¡Bonus activo este mes!' : 'Bonus con tarjeta'}
+      <section className="rounded-2xl border border-line bg-gradient-to-br from-surface-2/80 to-surface/40 p-4">
+        <div className="flex items-start gap-3">
+          <span
+            className={cn(
+              'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl',
+              view.cardQualified ? 'bg-mint/15 text-mint' : 'bg-amber/10 text-amber',
+            )}
+          >
+            <Sparkles size={17} />
+          </span>
+
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center justify-between gap-2">
+              <p className="truncate text-[13.5px] font-semibold">
+                {view.cardQualified ? 'Bonus activo' : 'Bonus con tarjeta'}
               </p>
-              <p className="text-[11px] text-muted">
-                {view.cardQualified
-                  ? `Tu tasa sube a ${snapshot.settings.bonusRateEA}% E.A.`
-                  : `Te faltan ${formatCents(view.cardRemaining)} para el ${snapshot.settings.bonusRateEA}%`}
-              </p>
+              <span
+                className={cn(
+                  'num rounded-full px-1.5 py-0.5 text-[10.5px] font-semibold',
+                  view.cardQualified ? 'bg-mint/15 text-mint' : 'bg-white/[0.06] text-muted',
+                )}
+              >
+                {Math.round(progress * 100)}%
+              </span>
             </div>
+            <p className="mt-0.5 text-[11.5px] leading-snug text-muted">
+              {view.cardQualified
+                ? `Tasa ${snapshot.settings.bonusRateEA}% E.A. este mes`
+                : `Te faltan ${formatCents(view.cardRemaining)} para el ${snapshot.settings.bonusRateEA}%`}
+            </p>
           </div>
-          <span className="num text-[13px] font-semibold text-muted">{Math.round(progress * 100)}%</span>
         </div>
 
-        <div className="h-2 w-full overflow-hidden rounded-full bg-line/70">
+        <div className="mt-3 h-2 overflow-hidden rounded-full bg-line/60">
           <div
             className={cn(
               'h-full rounded-full transition-all duration-500',
@@ -204,14 +212,21 @@ export function Home({
           />
         </div>
 
-        <div className="flex items-center justify-between text-[11.5px] text-muted">
-          <span className="num">{formatCents(view.monthCardSpend)}</span>
-          <span className="num">{formatCents(goal)}</span>
+        <div className="mt-2 flex items-center justify-between text-[11px] text-muted">
+          <span>
+            Gastado
+            <b className="num ml-1 font-semibold text-text">{formatCents(view.monthCardSpend)}</b>
+          </span>
+          <span>
+            Meta
+            <b className="num ml-1 font-semibold text-text">{formatCents(goal)}</b>
+          </span>
         </div>
 
         {view.monthBonus > 0 ? (
-          <p className="rounded-lg bg-mint/10 px-2.5 py-1.5 text-[11.5px] text-mint">
-            Bonus estimado del mes: +{formatCents(view.monthBonus)}
+          <p className="mt-2.5 flex items-center gap-1.5 rounded-lg bg-mint/10 px-2.5 py-1.5 text-[11.5px] font-medium text-mint">
+            <Sparkles size={12} />
+            +{formatCents(view.monthBonus)} de bonus este mes
           </p>
         ) : null}
       </section>

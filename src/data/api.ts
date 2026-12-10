@@ -1,4 +1,4 @@
-import { APP_KEY, API_URL, AUTH_URL } from './config'
+import { API_URL, AUTH_URL } from './config'
 import type { Account, Movement, Settings } from '../domain/types'
 
 interface RawAccount {
@@ -98,6 +98,13 @@ const fromMovement = (movement: Movement) => ({
   deleted: movement.deleted,
 })
 
+let accessKey: string | null = null
+
+/** Se define al desbloquear con el código de acceso. */
+export function setAccessKey(key: string | null): void {
+  accessKey = key
+}
+
 async function request(path: string, init: RequestInit = {}, retry = true): Promise<Response> {
   const current = await getToken()
   const controller = new AbortController()
@@ -110,7 +117,7 @@ async function request(path: string, init: RequestInit = {}, retry = true): Prom
         Accept: 'application/json',
         'Content-Type': 'application/json',
         Authorization: `Bearer ${current}`,
-        'x-uala-key': APP_KEY,
+        ...(accessKey ? { 'x-uala-code': accessKey } : {}),
         ...(init.headers as Record<string, string> | undefined),
       },
     })
@@ -122,6 +129,40 @@ async function request(path: string, init: RequestInit = {}, retry = true): Prom
   } finally {
     clearTimeout(timer)
   }
+}
+
+/**
+ * Pregunta al servidor si una clave da acceso.
+ * Devuelve false cuando el código es incorrecto (el servidor responde vacío, no error).
+ */
+export async function probeAccess(key: string | null): Promise<boolean> {
+  const current = await getToken()
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 15000)
+  try {
+    const response = await fetch(`${API_URL}/settings?select=id`, {
+      signal: controller.signal,
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${current}`,
+        ...(key ? { 'x-uala-code': key } : {}),
+      },
+    })
+    if (!response.ok) throw new Error(`No se pudo verificar el código (${response.status})`)
+    const rows = (await response.json()) as unknown
+    return Array.isArray(rows) && rows.length > 0
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/** Cambia el código de acceso en la nube. Requiere haber enviado el código actual. */
+export async function changeAccessCode(nextKey: string): Promise<void> {
+  const response = await request('/rpc/set_access_code', {
+    method: 'POST',
+    body: JSON.stringify({ new_key: nextKey }),
+  })
+  await ensureOk(response)
 }
 
 async function ensureOk(response: Response): Promise<unknown> {
@@ -148,6 +189,10 @@ export async function fetchAll(): Promise<Pull> {
   const settingsRows = (await ensureOk(settingsRes)) as RawSettings[] | null
   const accountRows = (await ensureOk(accountsRes)) as RawAccount[] | null
   const movementRows = (await ensureOk(movementsRes)) as RawMovement[] | null
+
+  if (!settingsRows?.length) {
+    throw new Error('Sin acceso: el código de este dispositivo ya no es válido')
+  }
 
   const accounts = (accountRows ?? []).map(toAccount)
   const movements = (movementRows ?? []).map(toMovement)

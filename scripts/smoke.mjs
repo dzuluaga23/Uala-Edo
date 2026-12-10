@@ -1,25 +1,42 @@
 import { chromium } from 'playwright-core'
 import { mkdir } from 'node:fs/promises'
+import { pbkdf2Sync } from 'node:crypto'
 
 const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'
 const BASE = process.env.SMOKE_BASE || 'http://localhost:4173'
+const CODE = process.env.SMOKE_CODE
 const shots = 'shots'
+
+if (!CODE) throw new Error('Falta SMOKE_CODE (código de acceso de la app)')
 
 await mkdir(shots, { recursive: true })
 
+const ACCESS_KEY = pbkdf2Sync(CODE.trim().toLowerCase(), 'uala.access.v1', 200_000, 32, 'sha256').toString(
+  'base64',
+)
+
 const browser = await chromium.launch({ executablePath: CHROME, headless: true })
-const context = await browser.newContext({
-  viewport: { width: 390, height: 844 },
-  deviceScaleFactor: 2,
-  locale: 'es-CO',
-  timezoneId: 'America/Bogota',
-})
-const page = await context.newPage()
+
+const makeContext = async (viewport = { width: 390, height: 844 }) => {
+  const context = await browser.newContext({
+    viewport,
+    deviceScaleFactor: 2,
+    locale: 'es-CO',
+    timezoneId: 'America/Bogota',
+  })
+  await context.addInitScript((key) => {
+    localStorage.setItem('uala.access.v1', key)
+  }, ACCESS_KEY)
+  return context
+}
+
 const errors = []
-page.on('console', (message) => {
-  if (message.type() === 'error') errors.push(`console: ${message.text()}`)
-})
-page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+const watch = (page) => {
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+}
 
 const step = async (name, fn) => {
   try {
@@ -27,10 +44,54 @@ const step = async (name, fn) => {
     console.log(`OK  ${name}`)
   } catch (error) {
     console.log(`ERR ${name}: ${error.message}`)
-    await page.screenshot({ path: `${shots}/error.png`, fullPage: true })
     throw error
   }
 }
+
+// --- 1. El código de acceso realmente bloquea ---
+{
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 2,
+    locale: 'es-CO',
+    timezoneId: 'America/Bogota',
+  })
+  const page = await context.newPage()
+  watch(page)
+
+  await step('pide el código de acceso', async () => {
+    await page.goto(BASE, { waitUntil: 'networkidle' })
+    await page.waitForTimeout(800)
+    const text = await page.locator('body').innerText()
+    if (!/ingresá tu código/i.test(text)) throw new Error('No pidió el código')
+    await page.screenshot({ path: `${shots}/00-codigo.png`, fullPage: true })
+  })
+
+  await step('rechaza un código incorrecto', async () => {
+    await page.locator('input').first().fill('codigo-equivocado')
+    await page.getByRole('button', { name: 'Entrar' }).click()
+    await page.waitForTimeout(1200)
+    if (!(await page.locator('body').innerText()).includes('Código incorrecto')) {
+      throw new Error('No rechazó el código')
+    }
+  })
+
+  await step('entra con el código correcto', async () => {
+    await page.locator('input').first().fill(CODE)
+    await page.getByRole('button', { name: 'Entrar' }).click()
+    await page.waitForTimeout(2500)
+    const text = await page.locator('body').innerText()
+    if (!/saldo total/i.test(text)) throw new Error('No entró')
+    if (!text.includes('5.586.391')) throw new Error('No se ve el saldo esperado')
+  })
+
+  await context.close()
+}
+
+// --- 2. Uso normal (dispositivo ya autorizado) ---
+const context = await makeContext()
+const page = await context.newPage()
+watch(page)
 
 const bodyText = () => page.locator('body').innerText()
 const balance = async () => {
@@ -44,6 +105,7 @@ await step('carga inicial', async () => {
   const text = await bodyText()
   if (!/saldo total/i.test(text)) throw new Error('No se ve el resumen')
   if (!text.includes('5.586.391')) throw new Error('No se ve el saldo esperado')
+  if (!text.includes('Bonus con tarjeta')) throw new Error('No se ve el bonus')
   if (!text.includes('En línea')) throw new Error('No está sincronizando')
   await page.screenshot({ path: `${shots}/01-inicio.png`, fullPage: true })
 })
@@ -66,8 +128,7 @@ await step('registrar ingreso', async () => {
 await step('ver en movimientos', async () => {
   await page.getByRole('button', { name: 'Movimientos' }).last().click()
   await page.waitForTimeout(600)
-  const text = await bodyText()
-  if (!text.includes('Prueba smoke')) throw new Error('No aparece el movimiento')
+  if (!(await bodyText()).includes('Prueba smoke')) throw new Error('No aparece el movimiento')
   await page.screenshot({ path: `${shots}/03-movimientos.png`, fullPage: true })
 })
 
@@ -103,6 +164,7 @@ await step('ajustes', async () => {
   await page.waitForTimeout(500)
   const text = await bodyText()
   if (!text.includes('Tasas y meta')) throw new Error('No se ven los ajustes')
+  if (!text.includes('Código de acceso')) throw new Error('No se ve la seguridad')
   await page.screenshot({ path: `${shots}/04-ajustes.png`, fullPage: true })
 })
 
@@ -116,18 +178,19 @@ await step('funciona sin internet', async () => {
   await context.setOffline(true)
   await page.reload({ waitUntil: 'domcontentloaded' })
   await page.waitForTimeout(2500)
-  const text = await bodyText()
-  if (!text.includes('5.586.391')) throw new Error('No cargó offline')
+  if (!(await bodyText()).includes('5.586.391')) throw new Error('No cargó offline')
   await page.screenshot({ path: `${shots}/05-offline.png`, fullPage: true })
   await context.setOffline(false)
 })
 
 await step('desktop', async () => {
-  const desktop = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+  const desktopContext = await makeContext({ width: 1280, height: 900 })
+  const desktop = await desktopContext.newPage()
+  watch(desktop)
   await desktop.goto(BASE, { waitUntil: 'networkidle' })
   await desktop.waitForTimeout(1200)
   await desktop.screenshot({ path: `${shots}/06-desktop.png`, fullPage: true })
-  await desktop.close()
+  await desktopContext.close()
 })
 
 console.log('ERRORES:', errors.length ? errors : 'ninguno')

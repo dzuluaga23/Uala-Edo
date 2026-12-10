@@ -13,8 +13,10 @@ dispositivos y se puede instalar como app (PWA).
 - **Ajustar saldo**: cargás el saldo real que ves en Ualá y la app registra la diferencia.
 - **Varias cuentas**: por ejemplo “Mi dinero” y la plata de otra persona, cada una con su saldo.
 - **Sincronización**: los datos viven en la nube y se replican entre dispositivos en segundos.
-- **Sin login**: se abre directo. Tiene un **PIN local** opcional para bloquear la app en el
-  teléfono.
+- **Código de acceso**: la llave real de los datos. Sin él, la nube no devuelve nada y no se puede
+  escribir (lo valida Postgres con RLS, no el navegador).
+- **Bloqueo del teléfono**: **PIN de 4 dígitos** o **huella/Face ID** (WebAuthn) para que nadie
+  abra la app en tu dispositivo. Es local, no se sincroniza.
 - **Offline**: si no hay internet, sigue funcionando y envía los cambios al reconectar.
 
 ## Cómo está armado
@@ -35,7 +37,7 @@ npm run dev        # http://localhost:5173
 npm run test       # tests del motor de intereses
 npm run build      # build de producción en dist/
 npm run preview    # sirve el build
-npm run smoke      # prueba end-to-end con Chrome (requiere preview en :4173)
+SMOKE_CODE=tu-codigo npm run smoke   # e2e con Chrome (preview en :4173)
 ```
 
 Variables opcionales (si cambiás de proyecto Neon):
@@ -43,9 +45,19 @@ Variables opcionales (si cambiás de proyecto Neon):
 ```
 VITE_API_URL=https://<host>.apirest.<region>.aws.neon.tech/neondb/rest/v1
 VITE_AUTH_URL=https://<host>.neonauth.<region>.aws.neon.tech/neondb/auth
-VITE_APP_KEY=<clave del backend>
 VITE_BASE=/Uala/   # subcarpeta al publicar en GitHub Pages
 ```
+
+## Seguridad
+
+- **Código de acceso**: el navegador lo convierte con PBKDF2 (200.000 vueltas) en una clave de
+  256 bits; al servidor solo viaja esa clave. Postgres la compara dentro de `access_ok()` y las
+  políticas RLS de `settings`, `accounts` y `movements` la exigen para leer y escribir. Sin la
+  clave, la API responde vacío y rechaza cualquier escritura, aunque alguien tenga el enlace.
+- **PIN**: 4 dígitos, PBKDF2 en `localStorage`. **Huella/Face ID**: WebAuthn con autenticador
+  de plataforma. Ambos son bloqueo del dispositivo, no del servidor.
+- **Cambiar el código**: Ajustes → Seguridad → Cambiar. Los demás dispositivos lo piden de nuevo.
+- No hay recuperación: si se pierde el código, se pierde el acceso a los datos en la nube.
 
 ## Publicación
 
@@ -57,11 +69,12 @@ El workflow `.github/workflows/deploy.yml` compila y publica en GitHub Pages en 
 1. Abrí la app y, si el saldo no coincide, tocá **Ajustar saldo**.
 2. Cargá ingresos/retiros con los botones grandes.
 3. Cada gasto con tarjeta va como **Tarjeta** para que cuente para el bonus.
-4. En Ajustes podés cambiar tasas, meta, cuentas, PIN y hacer copias de seguridad
-   (Exportar / Importar).
+4. En Ajustes podés cambiar tasas, meta, cuentas, PIN, huella y código de acceso, y hacer copias
+   de seguridad (Exportar / Importar).
 
 ## Privacidad
 
-Los datos se guardan en tu proyecto de Neon. El PIN es solo un bloqueo del dispositivo: no
-cifra los datos ni funciona como inicio de sesión. No compartas el enlace de la app con
-personas que no deberían ver tus saldos.
+Los datos se guardan en tu proyecto de Neon y solo se entregan a quien tenga el código de acceso:
+la API responde vacío y rechaza escrituras sin él. El PIN y la huella solo bloquean este
+dispositivo; no cifran los datos ni reemplazan el código de acceso. El enlace de la app puede
+compartirse sin riesgo, pero **el código de acceso no**.

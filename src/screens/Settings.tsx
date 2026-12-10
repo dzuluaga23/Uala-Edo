@@ -3,6 +3,8 @@ import {
   Cloud,
   CloudOff,
   Download,
+  Fingerprint,
+  KeyRound,
   Loader2,
   Lock,
   Plus,
@@ -17,8 +19,16 @@ import type { Account, Movement, Settings as SettingsType } from '../domain/type
 import { DEFAULT_SETTINGS } from '../domain/engine'
 import { relativeTime } from '../domain/date'
 import { useApp } from '../data/store'
+import { changeAccessCode, probeAccess, setAccessKey } from '../data/api'
 import { Button, Card, Field, MoneyField, Sheet, Switch } from '../components/ui'
 import { clearPin, hasPin, setPin, verifyPin } from '../security/pin'
+import { accessCodeProblem, deriveAccessKey, rememberAccessKey } from '../security/access'
+import {
+  clearBiometric,
+  enableBiometric,
+  hasBiometric,
+  platformAuthenticatorAvailable,
+} from '../security/webauthn'
 
 export function SettingsScreen({ onClose }: { onClose: () => void }) {
   const {
@@ -41,7 +51,14 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
   const [resetting, setResetting] = useState(false)
   const [pinSheet, setPinSheet] = useState<null | 'set' | 'change'>(null)
   const [pinEnabled, setPinEnabled] = useState(() => hasPin())
+  const [bioEnabled, setBioEnabled] = useState(() => hasBiometric())
+  const [bioAvailable, setBioAvailable] = useState<boolean | null>(null)
+  const [codeSheet, setCodeSheet] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
+
+  useEffect(() => {
+    void platformAuthenticatorAvailable().then(setBioAvailable)
+  }, [])
 
   const fileRef = useRef<HTMLInputElement>(null)
 
@@ -154,9 +171,7 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
                 <Lock size={14} className="text-muted" />
                 PIN de desbloqueo
               </p>
-              <p className="mt-0.5 text-[11.5px] text-muted">
-                Solo en este dispositivo. No es un login.
-              </p>
+              <p className="mt-0.5 text-[11.5px] text-muted">Rápido, en este dispositivo</p>
             </div>
             <Switch
               checked={pinEnabled}
@@ -183,10 +198,58 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
             </button>
           ) : null}
 
+          <div className="flex items-center justify-between gap-3 border-t border-line/60 pt-3">
+            <div>
+              <p className="flex items-center gap-1.5 text-[14px] font-medium">
+                <Fingerprint size={14} className="text-muted" />
+                Huella o Face ID
+              </p>
+              <p className="mt-0.5 text-[11.5px] text-muted">
+                {bioAvailable === false
+                  ? 'No está disponible en este dispositivo'
+                  : 'Desbloquea sin escribir el PIN'}
+              </p>
+            </div>
+            <Switch
+              checked={bioEnabled}
+              label="Huella o Face ID"
+              onChange={async (checked) => {
+                if (checked) {
+                  try {
+                    await enableBiometric()
+                    setBioEnabled(true)
+                    notify('Huella activada')
+                  } catch {
+                    notify('No se pudo activar la huella')
+                  }
+                  return
+                }
+                clearBiometric()
+                setBioEnabled(false)
+                notify('Huella eliminada')
+              }}
+            />
+          </div>
+
+          <div className="flex items-start justify-between gap-3 border-t border-line/60 pt-3">
+            <div>
+              <p className="flex items-center gap-1.5 text-[14px] font-medium">
+                <KeyRound size={14} className="text-muted" />
+                Código de acceso
+              </p>
+              <p className="mt-0.5 text-[11.5px] text-muted">
+                Es la llave de tus datos en la nube
+              </p>
+            </div>
+            <Button size="sm" variant="soft" onClick={() => setCodeSheet(true)}>
+              Cambiar
+            </Button>
+          </div>
+
           <p className="flex items-start gap-1.5 border-t border-line/60 pt-2 text-[11px] leading-relaxed text-muted">
             <ShieldCheck size={13} className="mt-0.5 shrink-0 text-mint/70" />
-            Tus datos viven en la nube y se comparten entre tus dispositivos. El PIN solo evita que
-            otra persona abra la app en tu teléfono.
+            El código de acceso protege tus datos: sin él nadie puede verlos ni editarlos, ni
+            siquiera con el enlace de la app. El PIN y la huella solo desbloquean este teléfono.
           </p>
         </Card>
       </section>
@@ -300,6 +363,12 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
           setPinSheet(null)
           notify('PIN actualizado')
         }}
+      />
+
+      <AccessCodeSheet
+        open={codeSheet}
+        onClose={() => setCodeSheet(false)}
+        notify={notify}
       />
     </div>
   )
@@ -591,6 +660,105 @@ function PinSheet({
         >
           Guardar PIN
         </Button>
+      </div>
+    </Sheet>
+  )
+}
+
+function AccessCodeSheet({
+  open,
+  onClose,
+  notify,
+}: {
+  open: boolean
+  onClose: () => void
+  notify: (text: string) => void
+}) {
+  const [current, setCurrent] = useState('')
+  const [next, setNext] = useState('')
+  const [repeat, setRepeat] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (open) {
+      setCurrent('')
+      setNext('')
+      setRepeat('')
+      setBusy(false)
+      setError(null)
+    }
+  }, [open])
+
+  const submit = async () => {
+    const problem = accessCodeProblem(next, repeat)
+    if (problem) {
+      setError(problem)
+      return
+    }
+    if (busy) return
+    setBusy(true)
+    setError(null)
+    try {
+      const currentKey = await deriveAccessKey(current)
+      if (!(await probeAccess(currentKey))) {
+        setError('El código actual no es correcto')
+        return
+      }
+      const nextKey = await deriveAccessKey(next)
+      await changeAccessCode(nextKey)
+      setAccessKey(nextKey)
+      rememberAccessKey(nextKey)
+      notify('Código de acceso actualizado')
+      onClose()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo cambiar')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title="Cambiar código de acceso"
+      subtitle="Los otros dispositivos te van a pedir el nuevo"
+    >
+      <div className="space-y-3">
+        <Field
+          label="Código actual"
+          value={current}
+          onChange={(event) => setCurrent(event.target.value)}
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+        />
+        <Field
+          label="Nuevo código"
+          value={next}
+          onChange={(event) => setNext(event.target.value)}
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          placeholder="Mínimo 6 caracteres"
+        />
+        <Field
+          label="Repetir el nuevo código"
+          value={repeat}
+          onChange={(event) => setRepeat(event.target.value)}
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+        />
+        {error ? <p className="text-[12px] text-danger">{error}</p> : null}
+        <Button variant="primary" className="w-full" disabled={busy} onClick={() => void submit()}>
+          {busy ? <Loader2 size={16} className="animate-spin" /> : null}
+          Guardar código
+        </Button>
+        <p className="text-[11px] leading-relaxed text-muted">
+          Si olvidás el código no hay forma de recuperar los datos. Anotalo en un lugar seguro.
+        </p>
       </div>
     </Sheet>
   )

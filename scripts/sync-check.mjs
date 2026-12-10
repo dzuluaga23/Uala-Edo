@@ -1,11 +1,27 @@
 import { chromium } from 'playwright-core'
+import { pbkdf2Sync } from 'node:crypto'
 
 const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'
 const BASE = process.env.SMOKE_BASE || 'http://localhost:4173'
+const CODE = process.env.SMOKE_CODE
+
+if (!CODE) throw new Error('Falta SMOKE_CODE (código de acceso de la app)')
+
+const ACCESS_KEY = pbkdf2Sync(CODE.trim().toLowerCase(), 'uala.access.v1', 200_000, 32, 'sha256').toString(
+  'base64',
+)
 
 const browser = await chromium.launch({ executablePath: CHROME, headless: true })
-const a = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'es-CO', timezoneId: 'America/Bogota' })
-const b = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'es-CO', timezoneId: 'America/Bogota' })
+const makeContext = async (viewport) => {
+  const context = await browser.newContext({ viewport, locale: 'es-CO', timezoneId: 'America/Bogota' })
+  await context.addInitScript((key) => {
+    localStorage.setItem('uala.access.v1', key)
+  }, ACCESS_KEY)
+  return context
+}
+
+const a = await makeContext({ width: 390, height: 844 })
+const b = await makeContext({ width: 1280, height: 900 })
 const phone = await a.newPage()
 const desktop = await b.newPage()
 

@@ -9,8 +9,10 @@ import { Movements } from './screens/Movements'
 import { SettingsScreen } from './screens/Settings'
 import { MovementSheet } from './components/MovementSheet'
 import { LockScreen } from './components/LockScreen'
+import { AccessGate } from './components/AccessGate'
 import { Button, MoneyField, Sheet } from './components/ui'
 import { hasPin } from './security/pin'
+import { hasBiometric } from './security/webauthn'
 import { cn } from './lib/cn'
 
 type Tab = 'home' | 'movements' | 'settings'
@@ -252,8 +254,8 @@ function StartScreen({
   )
 }
 
-export default function App() {
-  const [unlocked, setUnlocked] = useState(() => !hasPin())
+function Vault() {
+  const [unlocked, setUnlocked] = useState(() => !hasPin() && !hasBiometric())
   const hiddenAt = useRef<number | null>(null)
 
   useEffect(() => {
@@ -262,7 +264,8 @@ export default function App() {
         hiddenAt.current = Date.now()
         return
       }
-      if (hiddenAt.current && Date.now() - hiddenAt.current > 5 * 60_000 && hasPin()) {
+      const protectedDevice = hasPin() || hasBiometric()
+      if (hiddenAt.current && Date.now() - hiddenAt.current > 5 * 60_000 && protectedDevice) {
         setUnlocked(false)
       }
     }
@@ -276,5 +279,13 @@ export default function App() {
     <AppProvider>
       <Shell />
     </AppProvider>
+  )
+}
+
+export default function App() {
+  return (
+    <AccessGate>
+      <Vault />
+    </AccessGate>
   )
 }
